@@ -1,0 +1,1357 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dompet Pintar - Dashboard Keuangan</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#10b981',
+            primaryHover: '#059669',
+            customBg: '#eef2f6',
+          }
+        }
+      }
+    }
+  </script>
+  <!-- Google Fonts Plus Jakarta Sans -->
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet">
+  <!-- Chart.js untuk grafik -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #eef2f6;
+    }
+
+    /* Custom Neo-style Borders & Shadows */
+    .neo-card {
+      border: 2px solid #1e293b;
+      box-shadow: 4px 4px 0px #1e293b;
+      border-radius: 1.5rem;
+      transition: all 0.2s ease;
+    }
+
+    .neo-card:hover {
+      transform: translate(-2px, -2px);
+      box-shadow: 6px 6px 0px #1e293b;
+    }
+
+    .neo-button {
+      border: 2px solid #1e293b;
+      box-shadow: 3px 3px 0px #1e293b;
+      transition: all 0.1s ease;
+    }
+
+    .neo-button:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0px #1e293b;
+    }
+
+    .neo-input {
+      border: 2px solid #1e293b;
+      border-radius: 0.85rem;
+      outline: none;
+    }
+
+    .neo-input:focus {
+      box-shadow: 3px 3px 0px #1e293b;
+    }
+
+    /* Responsif tambahan untuk mobile & tablet */
+    @media (max-width: 1024px) {
+      .desktop-sidebar {
+        display: none !important;
+      }
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- HALAMAN LOGIN / AUTH (Firebase Auth) -->
+  <div id="auth-screen" class="fixed inset-0 bg-[#eef2f6] z-50 flex items-center justify-center p-4">
+    <div class="bg-white neo-card w-full max-w-md p-8 animate-in fade-in zoom-in duration-300">
+      <!-- Header Brand -->
+      <div class="flex items-center space-x-3 mb-6">
+        <div
+          class="w-12 h-12 bg-emerald-400 border-2 border-slate-900 rounded-2xl flex items-center justify-center text-slate-900 font-extrabold text-2xl shadow-[3px_3px_0px_#1e293b]">
+          D
+        </div>
+        <div>
+          <span
+            class="text-xs font-extrabold uppercase tracking-widest text-emerald-600 bg-emerald-100 px-2 py-0.5 rounded-md border border-slate-900">Keuangan
+            Pribadi, Lebih Teratur</span>
+          <h2 class="text-xl font-extrabold text-slate-900 mt-0.5">Masuk ke Dompet Pintar</h2>
+        </div>
+      </div>
+
+      <!-- Indikator Status Koneksi Firebase -->
+      <div id="login-firebase-badge" class="mb-4 p-2.5 neo-card flex items-center justify-between text-xs font-bold bg-amber-100 transition">
+        <div class="flex items-center space-x-2">
+          <span id="login-status-dot" class="w-3 h-3 rounded-full border border-slate-900 bg-amber-400"></span>
+          <span id="login-status-label" class="text-slate-800">Firebase: Memeriksa...</span>
+        </div>
+        <button type="button" onclick="toggleFirebaseModal(true)" class="text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-slate-900 bg-white hover:bg-amber-200 transition shadow-[1px_1px_0px_#1e293b]">
+          Atur
+        </button>
+      </div>
+
+      <!-- Kotak Pesan Error Login/Register Inline -->
+      <div id="login-error-msg" class="hidden mb-4 p-3 rounded-xl border-2 border-slate-900 bg-rose-100 text-rose-900 text-xs font-bold shadow-[2px_2px_0px_#1e293b]"></div>
+
+      <p class="text-xs text-slate-600 font-medium mb-6">Masuk menggunakan email dan kata sandi Anda untuk mengakses
+        data keuangan yang tersimpan secara cloud dan sinkron.</p>
+
+      <form id="login-form" onsubmit="handleAuth(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">Email</label>
+          <input type="email" id="auth-email" required placeholder="nama@email.com"
+            class="w-full px-4 py-3 neo-input text-xs font-medium bg-slate-50">
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">Kata Sandi</label>
+          <input type="password" id="auth-password" required placeholder="••••••••"
+            class="w-full px-4 py-3 neo-input text-xs font-medium bg-slate-50">
+        </div>
+
+        <div class="pt-2 flex flex-col gap-3">
+          <button type="submit" id="btn-login-submit"
+            class="w-full py-3.5 neo-button bg-emerald-400 hover:bg-emerald-500 text-slate-900 rounded-2xl font-extrabold text-sm flex items-center justify-center space-x-2">
+            <span>Masuk Sekarang</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3">
+              </path>
+            </svg>
+          </button>
+          <button type="button" onclick="toggleAuthMode()" id="btn-switch-mode"
+            class="w-full py-2.5 text-xs font-extrabold text-slate-700 hover:underline text-center">
+            Belum punya akun? Daftar akun baru
+          </button>
+        </div>
+      </form>
+
+      <div
+        class="mt-6 p-4 bg-emerald-50 border-2 border-slate-900 rounded-2xl text-[11px] text-slate-700 font-medium shadow-[2px_2px_0px_#1e293b]">
+        <span class="font-extrabold text-slate-900">Keamanan Cloud:</span> Seluruh transaksi Anda akan terenkripsi dan
+        tersimpan aman di database cloud pribadi Anda.
+      </div>
+
+      <div class="mt-4 text-center">
+        <button type="button" onclick="toggleFirebaseModal(true)" class="text-xs font-extrabold text-slate-600 hover:text-slate-900 underline decoration-2 underline-offset-4">
+          ⚙️ Atur / Ubah Konfigurasi Firebase
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Form Catat Transaksi -->
+  <div id="transaction-modal"
+    class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white neo-card w-full max-w-md overflow-hidden animate-in fade-in zoom-in duration-200">
+      <div class="px-6 py-4 bg-emerald-300 border-b-2 border-slate-900 flex justify-between items-center">
+        <h3 class="font-extrabold text-slate-900 text-base">Catat Transaksi Baru</h3>
+        <button onclick="toggleModal(false)"
+          class="text-slate-900 font-bold p-1 rounded-xl hover:bg-emerald-400 transition">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+      <form id="transaction-form" onsubmit="addTransaction(event)" class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Tipe Transaksi</label>
+          <div class="grid grid-cols-2 gap-3">
+            <label
+              class="neo-input p-2.5 flex items-center justify-center space-x-2 cursor-pointer bg-emerald-200 text-slate-900 font-bold text-xs"
+              id="label-pemasukan">
+              <input type="radio" name="type" value="pemasukan" checked class="hidden"
+                onchange="switchType('pemasukan')">
+              <span>Pemasukan</span>
+            </label>
+            <label
+              class="neo-input p-2.5 flex items-center justify-center space-x-2 cursor-pointer bg-white text-slate-700 font-bold text-xs"
+              id="label-pengeluaran">
+              <input type="radio" name="type" value="pengeluaran" class="hidden" onchange="switchType('pengeluaran')">
+              <span>Pengeluaran</span>
+            </label>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Judul / Keterangan</label>
+          <input type="text" id="tx-title" required placeholder="Contoh: Gaji Bulanan / Makan Siang"
+            class="w-full px-4 py-2.5 neo-input text-xs font-medium">
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Jumlah (Rp)</label>
+          <input type="number" id="tx-amount" required placeholder="150000"
+            class="w-full px-4 py-2.5 neo-input text-xs font-medium">
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Kategori</label>
+          <select id="tx-category" class="w-full px-4 py-2.5 neo-input text-xs font-medium bg-white">
+            <option value="Makanan">Makanan & Minuman</option>
+            <option value="Transportasi">Transportasi</option>
+            <option value="Belanja">Belanja & Hiburan</option>
+            <option value="Langganan">Langganan & Tagihan</option>
+            <option value="Lainnya">Lainnya</option>
+          </select>
+        </div>
+        <div class="pt-2 flex space-x-3">
+          <button type="button" onclick="toggleModal(false)"
+            class="w-1/2 py-3 neo-button bg-slate-100 text-slate-700 rounded-xl font-bold text-xs">Batal</button>
+          <button type="submit"
+            class="w-1/2 py-3 neo-button bg-emerald-400 hover:bg-emerald-500 text-slate-900 rounded-xl font-extrabold text-xs">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL PENGATURAN FIREBASE -->
+  <div id="firebase-config-modal"
+    class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white neo-card w-full max-w-xl max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in duration-200">
+      <div class="px-6 py-4 bg-amber-200 border-b-2 border-slate-900 flex justify-between items-center sticky top-0 z-10">
+        <div class="flex items-center space-x-2">
+          <span class="text-xl">⚙️</span>
+          <div>
+            <h3 class="font-extrabold text-slate-900 text-base leading-tight">Pengaturan Konfigurasi Firebase</h3>
+            <p class="text-[11px] text-slate-600 font-medium">Hubungkan proyek Firebase Anda untuk autentikasi dan database Firestore</p>
+          </div>
+        </div>
+        <button type="button" onclick="toggleFirebaseModal(false)"
+          class="text-slate-900 font-bold p-1 rounded-xl hover:bg-amber-300 transition" aria-label="Tutup modal">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-4">
+        <!-- Status Koneksi Saat Ini -->
+        <div id="cfg-status-banner"
+          class="p-3.5 rounded-xl border-2 border-slate-900 flex items-center justify-between text-xs font-bold bg-amber-50">
+          <div class="flex items-center space-x-2.5">
+            <span id="cfg-status-dot" class="w-3.5 h-3.5 rounded-full border border-slate-900 bg-amber-400"></span>
+            <span id="cfg-status-text" class="text-slate-900">Status: Belum Dikonfigurasi</span>
+          </div>
+          <span id="cfg-source-badge"
+            class="px-2.5 py-0.5 rounded-lg border border-slate-900 bg-white text-[10px] uppercase font-extrabold">Sumber: Lokal</span>
+        </div>
+
+        <!-- Tab Navigasi Modal -->
+        <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1.5 rounded-xl border-2 border-slate-900 text-xs font-extrabold">
+          <button type="button" id="tab-btn-form" onclick="switchConfigTab('form')"
+            class="py-2 rounded-lg bg-emerald-300 border-2 border-slate-900 shadow-[2px_2px_0px_#1e293b] transition">
+            Isi Kolom Konfigurasi
+          </button>
+          <button type="button" id="tab-btn-snippet" onclick="switchConfigTab('snippet')"
+            class="py-2 rounded-lg bg-transparent text-slate-600 hover:text-slate-900 transition">
+            Tempel Objek JSON / JS
+          </button>
+        </div>
+
+        <!-- Tab 1: Form Kolom Detail -->
+        <div id="tab-content-form" class="space-y-3 text-xs">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">API Key (apiKey) <span class="text-rose-600">*</span></label>
+            <input type="text" id="cfg-apiKey" placeholder="Contoh: AIzaSyD..."
+              class="w-full px-3 py-2.5 neo-input font-mono text-xs bg-slate-50">
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Project ID (projectId) <span class="text-rose-600">*</span></label>
+              <input type="text" id="cfg-projectId" placeholder="Contoh: dompet-pintar"
+                class="w-full px-3 py-2.5 neo-input font-mono text-xs bg-slate-50">
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">App ID (appId) <span class="text-rose-600">*</span></label>
+              <input type="text" id="cfg-appId" placeholder="Contoh: 1:123456789:web:abc123"
+                class="w-full px-3 py-2.5 neo-input font-mono text-xs bg-slate-50">
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Auth Domain (authDomain)</label>
+              <input type="text" id="cfg-authDomain" placeholder="dompet-pintar.firebaseapp.com"
+                class="w-full px-3 py-2.5 neo-input font-mono text-xs bg-slate-50">
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Storage Bucket (storageBucket)</label>
+              <input type="text" id="cfg-storageBucket" placeholder="dompet-pintar.firebasestorage.app"
+                class="w-full px-3 py-2.5 neo-input font-mono text-xs bg-slate-50">
+            </div>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Messaging Sender ID (messagingSenderId)</label>
+            <input type="text" id="cfg-messagingSenderId" placeholder="Contoh: 123456789012"
+              class="w-full px-3 py-2.5 neo-input font-mono text-xs bg-slate-50">
+          </div>
+        </div>
+
+        <!-- Tab 2: Tempel Snippet SDK -->
+        <div id="tab-content-snippet" class="space-y-2 text-xs hidden">
+          <label class="block font-bold text-slate-700">Tempelkan Objek firebaseConfig dari Firebase Console</label>
+          <p class="text-[11px] text-slate-500 font-medium">Buka Firebase Console → Project settings → General → Your apps → SDK setup. Salin dan tempel objeknya ke kolom berikut:</p>
+          <textarea id="cfg-snippet-text" rows="7"
+            placeholder="const firebaseConfig = {&#10;  apiKey: &quot;AIzaSy...&quot;,&#10;  authDomain: &quot;dompi.firebaseapp.com&quot;,&#10;  projectId: &quot;dompi&quot;,&#10;  storageBucket: &quot;dompi.appspot.com&quot;,&#10;  messagingSenderId: &quot;123456789&quot;,&#10;  appId: &quot;1:...&quot;&#10;};"
+            class="w-full p-3 neo-input font-mono text-xs bg-slate-50"></textarea>
+          <button type="button" onclick="parseSnippetToForm()"
+            class="px-3.5 py-1.5 rounded-xl border-2 border-slate-900 bg-amber-200 hover:bg-amber-300 text-xs font-extrabold shadow-[2px_2px_0px_#1e293b] transition">
+            ↻ Ekstrak Otomatis ke Kolom Form
+          </button>
+        </div>
+
+        <!-- Kotak Feedback Uji Koneksi / Pesan Modal -->
+        <div id="cfg-feedback-msg" class="hidden p-3 rounded-xl border-2 border-slate-900 text-xs font-bold shadow-[2px_2px_0px_#1e293b]"></div>
+
+        <!-- Petunjuk Singkat -->
+        <div class="p-3 bg-slate-50 border-2 border-slate-900 rounded-xl text-[11px] text-slate-600 font-medium">
+          <p class="font-extrabold text-slate-900 mb-0.5">💡 Tips Pengaturan:</p>
+          <p>Konfigurasi akan disimpan secara aman di browser Anda (<code class="font-bold">localStorage</code>) atau dapat pula dimasukkan ke dalam file <code class="font-bold">.env.local</code> proyek.</p>
+        </div>
+
+        <!-- Tombol Aksi Bawah Modal -->
+        <div class="pt-3 flex flex-wrap gap-2.5 justify-between items-center border-t-2 border-slate-200">
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-test-connection" onclick="testConnectionFromModal()"
+              class="px-3.5 py-2.5 neo-button bg-sky-200 hover:bg-sky-300 text-slate-900 rounded-xl font-extrabold text-xs flex items-center space-x-1.5">
+              <span>⚡ Uji Koneksi</span>
+            </button>
+            <button type="button" onclick="resetConfigFromModal()"
+              class="px-2.5 py-2 text-xs font-bold text-rose-600 hover:underline">
+              Hapus Konfigurasi
+            </button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="toggleFirebaseModal(false)"
+              class="px-4 py-2.5 neo-button bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-xs">
+              Tutup
+            </button>
+            <button type="button" id="btn-save-cfg" onclick="saveConfigFromModal()"
+              class="px-5 py-2.5 neo-button bg-emerald-400 hover:bg-emerald-500 text-slate-900 rounded-xl font-extrabold text-xs">
+              Simpan & Terapkan
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Layout Utama Dashboard -->
+  <div class="flex flex-1 min-h-screen">
+
+    <!-- SIDEBAR (Desktop Fixed, Responsive Hidden on Mobile) -->
+    <aside
+      class="desktop-sidebar w-72 bg-white border-r-2 border-slate-900 hidden lg:flex flex-col justify-between p-6 sticky top-0 h-screen shadow-[4px_0px_0px_#1e293b] z-40">
+      <div>
+        <!-- Brand / Logo -->
+        <div class="flex items-center space-x-3 mb-8">
+          <div
+            class="w-10 h-10 bg-emerald-400 border-2 border-slate-900 rounded-xl flex items-center justify-center text-slate-900 font-extrabold text-xl shadow-[3px_3px_0px_#1e293b]">
+            D
+          </div>
+          <span class="text-xl font-extrabold tracking-tight text-slate-900">dompi</span>
+        </div>
+
+        <!-- Menu Navigasi Sesuai Referensi -->
+        <div class="space-y-1.5">
+          <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2 px-3">Menu</p>
+          <a href="#"
+            class="flex items-center space-x-3 px-4 py-3 rounded-xl bg-emerald-400 border-2 border-slate-900 text-slate-900 font-extrabold shadow-[3px_3px_0px_#1e293b]">
+            <svg class="w-5 h-5 text-slate-900" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
+                d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6">
+              </path>
+            </svg>
+            <span>Beranda</span>
+          </a>
+          <a href="#"
+            class="flex items-center space-x-3 px-4 py-3 rounded-xl text-slate-700 hover:bg-slate-100 font-bold border-2 border-transparent hover:border-slate-900 transition">
+            <svg class="w-5 h-5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01">
+              </path>
+            </svg>
+            <span>Transaksi</span>
+          </a>
+          <a href="#"
+            class="flex items-center space-x-3 px-4 py-3 rounded-xl text-slate-700 hover:bg-slate-100 font-bold border-2 border-transparent hover:border-slate-900 transition">
+            <svg class="w-5 h-5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path>
+            </svg>
+            <span>Dompet</span>
+          </a>
+          <a href="#"
+            class="flex items-center space-x-3 px-4 py-3 rounded-xl text-slate-700 hover:bg-slate-100 font-bold border-2 border-transparent hover:border-slate-900 transition">
+            <svg class="w-5 h-5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"></path>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"></path>
+            </svg>
+            <span>Anggaran</span>
+          </a>
+          <a href="#"
+            class="flex items-center space-x-3 px-4 py-3 rounded-xl text-slate-700 hover:bg-slate-100 font-bold border-2 border-transparent hover:border-slate-900 transition">
+            <svg class="w-5 h-5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3">
+              </path>
+            </svg>
+            <span>Target Tabungan</span>
+          </a>
+          <a href="#"
+            class="flex items-center space-x-3 px-4 py-3 rounded-xl text-slate-700 hover:bg-slate-100 font-bold border-2 border-transparent hover:border-slate-900 transition">
+            <svg class="w-5 h-5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path>
+            </svg>
+            <span>Utang & Piutang</span>
+          </a>
+
+          <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mt-6 mb-2 px-3">Analisis</p>
+          <a href="#"
+            class="flex items-center space-x-3 px-4 py-3 rounded-xl text-slate-700 hover:bg-slate-100 font-bold border-2 border-transparent hover:border-slate-900 transition">
+            <svg class="w-5 h-5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6">
+              </path>
+            </svg>
+            <span>Statistik</span>
+          </a>
+          <a href="#"
+            class="flex items-center space-x-3 px-4 py-3 rounded-xl text-slate-700 hover:bg-slate-100 font-bold border-2 border-transparent hover:border-slate-900 transition">
+            <svg class="w-5 h-5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z">
+              </path>
+            </svg>
+            <span>Laporan</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Bagian Bawah Sidebar (Bantuan & Profil) -->
+      <div class="space-y-3 pt-4 border-t-2 border-slate-100">
+        <div class="p-3 bg-emerald-50 border-2 border-slate-900 rounded-xl flex items-center justify-between">
+          <div class="flex items-center space-x-2.5">
+            <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
+                d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
+              </path>
+            </svg>
+            <div>
+              <p class="text-xs font-extrabold text-slate-900">Butuh bantuan?</p>
+              <p class="text-[10px] text-slate-600 font-medium">Kami siap membantu</p>
+            </div>
+          </div>
+        </div>
+
+        <div
+          class="p-3 bg-amber-100 border-2 border-slate-900 rounded-2xl flex items-center justify-between shadow-[3px_3px_0px_#1e293b]">
+          <div class="flex items-center space-x-3">
+            <div id="sidebar-avatar"
+              class="w-9 h-9 bg-emerald-400 text-slate-900 border-2 border-slate-900 rounded-xl flex items-center justify-center font-extrabold text-sm">
+              A</div>
+            <div class="overflow-hidden">
+              <p id="sidebar-username" class="text-xs font-extrabold text-slate-900 truncate w-24">Pengguna</p>
+              <p class="text-[10px] text-slate-700 font-bold">Cloud Synced</p>
+            </div>
+          </div>
+          <button onclick="logout()" title="Keluar Akun" class="text-slate-900 hover:text-rose-600 transition"><svg
+              class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path>
+            </svg></button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- KONTEN UTAMA -->
+    <main class="flex-1 flex flex-col min-w-0 pb-20 lg:pb-0">
+
+      <!-- Top Header Bar Sesuai Gambar -->
+      <header
+        class="bg-white border-b-2 border-slate-900 px-6 py-4 sticky top-0 z-30 flex items-center justify-between shadow-[0px_4px_0px_#1e293b]">
+        <div class="flex items-center space-x-3">
+          <!-- Mobile Hamburger / Brand -->
+          <div
+            class="lg:hidden w-9 h-9 bg-emerald-400 border-2 border-slate-900 rounded-xl flex items-center justify-center text-slate-900 font-extrabold text-base shadow-[2px_2px_0px_#1e293b]">
+            D</div>
+          <div>
+            <p id="header-greeting" class="text-xs font-bold text-slate-500">Selamat malam, Pengguna</p>
+            <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">Ringkasan keuanganmu</h1>
+          </div>
+        </div>
+
+        <div class="flex items-center space-x-3 sm:space-x-4">
+          <!-- Pencarian -->
+          <div class="relative hidden md:block w-64 lg:w-72">
+            <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500"><svg
+                class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
+                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+              </svg></span>
+            <input type="text" placeholder="Cari transaksi atau kategori..."
+              class="w-full pl-9 pr-4 py-2 neo-input bg-slate-50 text-xs font-medium">
+          </div>
+          <!-- Notifikasi -->
+          <button class="p-2.5 neo-button bg-white rounded-xl text-slate-800 relative transition">
+            <span class="absolute top-1 right-1 w-2.5 h-2.5 bg-rose-500 border border-slate-900 rounded-full"></span>
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9">
+              </path>
+            </svg>
+          </button>
+          <!-- User Avatar -->
+          <div class="flex items-center space-x-2 pl-3 border-l-2 border-slate-200">
+            <div id="topbar-avatar"
+              class="w-9 h-9 bg-emerald-300 border-2 border-slate-900 text-slate-900 rounded-xl flex items-center justify-center font-extrabold text-sm shadow-[2px_2px_0px_#1e293b]">
+              P</div>
+            <div class="hidden sm:block">
+              <span id="topbar-username"
+                class="text-xs font-extrabold text-slate-900 block truncate max-w-[100px]">Pengguna</span>
+              <span class="text-[10px] text-slate-500 font-bold block">Cloud Connected</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Bagian Isi Halaman Sesuai Referensi Laptop Layout -->
+      <div class="p-4 sm:p-8 space-y-6 max-w-7xl mx-auto w-full">
+
+        <!-- Header Banner / Sambutan -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center space-x-2 mb-1.5">
+              <span
+                class="px-3 py-1 bg-amber-200 border-2 border-slate-900 text-slate-900 text-[10px] font-extrabold uppercase tracking-wider rounded-lg shadow-[2px_2px_0px_#1e293b]">Selasa,
+                10 November 2026</span>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Keuangan yang sehat dimulai dari sini.</h2>
+            <p class="text-xs font-medium text-slate-600">Pantau semua yang penting, dalam satu tempat.</p>
+          </div>
+          <button onclick="toggleModal(true)"
+            class="inline-flex items-center justify-center space-x-2 px-5 py-3 neo-button bg-emerald-400 hover:bg-emerald-500 text-slate-900 font-extrabold rounded-2xl text-xs">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path>
+            </svg>
+            <span>Catat transaksi</span>
+          </button>
+        </div>
+
+        <!-- Baris Atas Kartu (Saldo, Pemasukan, Pengeluaran, Donat Kategori) -->
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+          <!-- Kolom Kiri: 3 Kartu (Saldo, Pemasukan, Pengeluaran) -->
+          <div class="lg:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-6">
+            <!-- Total Saldo (Desain Hijau Gradien) -->
+            <div
+              class="neo-card bg-gradient-to-br from-emerald-400 to-teal-600 p-6 text-slate-900 flex flex-col justify-between">
+              <div>
+                <div class="flex justify-between items-center mb-4">
+                  <span
+                    class="text-xs font-extrabold uppercase tracking-wider bg-white/80 px-2.5 py-1 rounded-lg border border-slate-900">Total
+                    saldo</span>
+                  <svg class="w-6 h-6 text-slate-900" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
+                      d="M5 12h.01M12 12h.01M19 12h.01M6 12a1 1 0 11-2 0 1 1 0 012 0zm7 0a1 1 0 11-2 0 1 1 0 012 0zm7 0a1 1 0 11-2 0 1 1 0 012 0z">
+                    </path>
+                  </svg>
+                </div>
+                <h3 id="display-saldo" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mb-2">Rp
+                  0</h3>
+              </div>
+              <div
+                class="pt-4 border-t-2 border-slate-900/20 flex justify-between items-center text-xs font-bold text-slate-900">
+                <span class="flex items-center space-x-1"><span
+                    class="w-2 h-2 rounded-full bg-emerald-200 border border-slate-900 animate-pulse"></span><span>Saldo
+                    dari 4 dompet</span></span>
+                <a href="#" class="underline hover:text-white">Lihat dompet ↗</a>
+              </div>
+            </div>
+
+            <!-- Total Pemasukan -->
+            <div class="neo-card bg-white p-6 flex flex-col justify-between">
+              <div>
+                <div class="flex justify-between items-center mb-4">
+                  <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Total pemasukan</span>
+                  <span class="p-2 bg-emerald-100 border-2 border-slate-900 text-slate-900 rounded-xl"><svg
+                      class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
+                        d="M7 11l5-5m0 0l5 5m-5-5v12"></path>
+                    </svg></span>
+                </div>
+                <h3 id="display-pemasukan" class="text-xl sm:text-2xl font-extrabold text-slate-900 mb-1">Rp 0</h3>
+                <p class="text-xs font-bold text-slate-500">Bulan ini</p>
+              </div>
+              <div class="mt-4 pt-4 border-t-2 border-slate-100 text-xs font-bold text-slate-600">
+                <span>Pemasukan aktif cloud</span>
+              </div>
+            </div>
+
+            <!-- Total Pengeluaran -->
+            <div class="neo-card bg-white p-6 flex flex-col justify-between">
+              <div>
+                <div class="flex justify-between items-center mb-4">
+                  <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Total pengeluaran</span>
+                  <span class="p-2 bg-rose-100 border-2 border-slate-900 text-slate-900 rounded-xl"><svg class="w-4 h-4"
+                      fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
+                        d="M17 13l-5 5m0 0l-5-5m5 5V6"></path>
+                    </svg></span>
+                </div>
+                <h3 id="display-pengeluaran" class="text-xl sm:text-2xl font-extrabold text-slate-900 mb-1">Rp 0</h3>
+                <p class="text-xs font-bold text-slate-500">Lebih hemat dari bulan lalu</p>
+              </div>
+              <div class="mt-4 pt-4 border-t-2 border-slate-100 text-xs font-bold text-slate-600">
+                <span>Pengeluaran terkontrol</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Kolom Kanan: Diagram Donat Kategori -->
+          <div class="neo-card bg-white p-6 flex flex-col justify-between">
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <span class="text-[11px] font-extrabold uppercase text-slate-400">Pengeluaran</span>
+                <a href="#" class="text-xs text-emerald-600 font-extrabold">↗</a>
+              </div>
+              <h3 class="font-extrabold text-slate-900 text-sm">Berdasarkan kategori</h3>
+            </div>
+            <div class="h-40 relative flex items-center justify-center my-2">
+              <canvas id="categoryChart"></canvas>
+            </div>
+            <div class="space-y-1.5 pt-3 border-t-2 border-slate-100 text-[11px]">
+              <div class="flex justify-between items-center"><span class="flex items-center space-x-1.5"><span
+                    class="w-2.5 h-2.5 rounded-full bg-emerald-400 border border-slate-900"></span><span
+                    class="font-bold text-slate-700">Makanan</span></span><span class="font-extrabold">8%</span></div>
+              <div class="flex justify-between items-center"><span class="flex items-center space-x-1.5"><span
+                    class="w-2.5 h-2.5 rounded-full bg-sky-400 border border-slate-900"></span><span
+                    class="font-bold text-slate-700">Transportasi</span></span><span class="font-extrabold">9%</span>
+              </div>
+              <div class="flex justify-between items-center"><span class="flex items-center space-x-1.5"><span
+                    class="w-2.5 h-2.5 rounded-full bg-amber-400 border border-slate-900"></span><span
+                    class="font-bold text-slate-700">Belanja</span></span><span class="font-extrabold">68%</span></div>
+              <div class="flex justify-between items-center"><span class="flex items-center space-x-1.5"><span
+                    class="w-2.5 h-2.5 rounded-full bg-slate-300 border border-slate-900"></span><span
+                    class="font-bold text-slate-700">Langganan</span></span><span class="font-extrabold">15%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Baris Bawah: Grafik Arus Kas & Tren Saldo -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Grafik Arus Kas Utama (2 Kolom) -->
+          <div class="neo-card lg:col-span-2 bg-white p-6 flex flex-col justify-between">
+            <div class="flex justify-between items-center mb-4">
+              <div>
+                <span class="text-[11px] font-extrabold uppercase text-slate-400">Performa Keuangan</span>
+                <h3 class="font-extrabold text-slate-900 text-base">Arus kas bulanan</h3>
+              </div>
+              <select
+                class="text-xs bg-white border-2 border-slate-900 px-3 py-1.5 rounded-xl font-bold text-slate-800 outline-none shadow-[2px_2px_0px_#1e293b]">
+                <option>5 bulan terakhir</option>
+              </select>
+            </div>
+            <div class="h-64 w-full">
+              <canvas id="cashflowChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Tren Saldo / Perkembangan (1 Kolom) -->
+          <div class="neo-card bg-white p-6 flex flex-col justify-between">
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <span class="text-[11px] font-extrabold uppercase text-slate-400">Perkembangan</span>
+                <span
+                  class="text-xs font-extrabold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded border border-slate-900">+18%</span>
+              </div>
+              <h3 class="font-extrabold text-slate-900 text-sm mb-4">Tren saldo</h3>
+            </div>
+            <div class="h-36 w-full flex items-center justify-center">
+              <canvas id="trendChart"></canvas>
+            </div>
+            <div
+              class="pt-4 border-t-2 border-slate-100 flex justify-between items-center text-xs font-bold text-slate-500">
+              <span>Agu</span><span>Sep</span><span>Okt</span><span>Nov</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabel Transaksi Terbaru -->
+        <div class="neo-card bg-white p-6">
+          <div class="flex justify-between items-center mb-6">
+            <div>
+              <h3 class="font-extrabold text-slate-900">Riwayat Transaksi Terbaru</h3>
+              <p class="text-xs font-medium text-slate-500">Tercatat secara aman di cloud database akun Anda</p>
+            </div>
+            <button onclick="toggleModal(true)"
+              class="text-xs font-extrabold text-slate-900 bg-emerald-300 border-2 border-slate-900 px-3.5 py-1.5 rounded-xl shadow-[2px_2px_0px_#1e293b] hover:bg-emerald-400 transition">+
+              Tambah Baru</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b-2 border-slate-200 text-slate-500 uppercase tracking-wider font-extrabold">
+                  <th class="py-3 px-4">Keterangan</th>
+                  <th class="py-3 px-4">Kategori</th>
+                  <th class="py-3 px-4">Tanggal</th>
+                  <th class="py-3 px-4 text-right">Jumlah</th>
+                </tr>
+              </thead>
+              <tbody id="transaction-list" class="divide-y divide-slate-100 text-slate-800 font-bold">
+                <!-- Data dimuat dinamis -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- Firebase SDK & Logika Aplikasi Terpadu -->
+  <script type="module">
+    import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, addDoc, onSnapshot, query } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'dompet-pintar-app';
+
+    // 1. Kamus Terjemahan Error Firebase
+    function translateFirebaseError(error) {
+      const code = error?.code || '';
+      switch (code) {
+        case 'auth/invalid-email': return 'Format email tidak valid.';
+        case 'auth/user-not-found': return 'Akun dengan email ini belum terdaftar.';
+        case 'auth/wrong-password': return 'Kata sandi salah. Silakan periksa kembali.';
+        case 'auth/invalid-credential':
+        case 'auth/invalid-login-credentials': return 'Email atau kata sandi tidak cocok.';
+        case 'auth/email-already-in-use': return 'Email ini sudah terdaftar. Silakan masuk.';
+        case 'auth/weak-password': return 'Kata sandi terlalu lemah (minimal 6 karakter).';
+        case 'auth/too-many-requests': return 'Terlalu banyak percobaan gagal. Silakan tunggu beberapa saat.';
+        case 'auth/network-request-failed': return 'Koneksi jaringan bermasalah. Periksa internet Anda.';
+        case 'auth/operation-not-allowed': return 'Login email/password belum diaktifkan di Firebase Console.';
+        case 'auth/api-key-not-valid.invalid-api-key':
+        case 'auth/invalid-api-key': return 'API Key Firebase tidak valid.';
+        default: return error?.message || 'Terjadi kesalahan autentikasi.';
+      }
+    }
+
+    // 2. Sistem Toast Modern
+    window.showToast = function (message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const toast = document.createElement('div');
+      const bg = type === 'success' ? 'bg-emerald-200 text-emerald-950' : type === 'error' ? 'bg-rose-200 text-rose-950' : 'bg-amber-200 text-amber-950';
+      const icon = type === 'success' ? '✓' : type === 'error' ? '✕' : 'ℹ';
+      toast.className = `p-3.5 neo-card ${bg} text-xs font-extrabold flex items-center space-x-3 pointer-events-auto shadow-[3px_3px_0px_#1e293b] transition-all duration-300 transform translate-y-3 opacity-0`;
+      toast.innerHTML = `<span class="w-5 h-5 rounded-full border-2 border-slate-900 bg-white flex items-center justify-center text-[10px] shrink-0 font-black">${icon}</span><span class="flex-1">${message}</span>`;
+      container.appendChild(toast);
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-3', 'opacity-0');
+      });
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 350);
+      }, 4000);
+    };
+
+    // 3. Inline Error Form Login
+    function showLoginError(msg) {
+      const el = document.getElementById('login-error-msg');
+      if (!el) return;
+      if (!msg) {
+        el.classList.add('hidden');
+        el.innerText = '';
+      } else {
+        el.innerText = msg;
+        el.classList.remove('hidden');
+      }
+    }
+
+    // 4. Pembacaan Konfigurasi Firebase Bertingkat (Vite Env -> Window -> LocalStorage)
+    function getActiveFirebaseConfig() {
+      // a. Coba dari environment Vite
+      try {
+        const vEnv = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env : null;
+        if (vEnv && vEnv.VITE_FIREBASE_API_KEY && vEnv.VITE_FIREBASE_PROJECT_ID) {
+          return {
+            source: 'Vite .env',
+            config: {
+              apiKey: vEnv.VITE_FIREBASE_API_KEY,
+              authDomain: vEnv.VITE_FIREBASE_AUTH_DOMAIN || `${vEnv.VITE_FIREBASE_PROJECT_ID}.firebaseapp.com`,
+              projectId: vEnv.VITE_FIREBASE_PROJECT_ID,
+              storageBucket: vEnv.VITE_FIREBASE_STORAGE_BUCKET || `${vEnv.VITE_FIREBASE_PROJECT_ID}.firebasestorage.app`,
+              messagingSenderId: vEnv.VITE_FIREBASE_MESSAGING_SENDER_ID || '',
+              appId: vEnv.VITE_FIREBASE_APP_ID || '',
+            }
+          };
+        }
+      } catch (e) {}
+
+      // b. Coba dari window.__firebase_config
+      try {
+        if (typeof __firebase_config !== 'undefined' && __firebase_config && __firebase_config !== '{}') {
+          const parsed = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+          if (parsed && parsed.apiKey && parsed.projectId) {
+            return { source: 'Injected', config: parsed };
+          }
+        }
+      } catch (e) {}
+
+      // c. Coba dari localStorage
+      try {
+        const raw = localStorage.getItem('dompi-firebase-config');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.apiKey && parsed.projectId) {
+            return { source: 'Browser Storage', config: parsed };
+          }
+        }
+      } catch (e) {}
+
+      return { source: 'none', config: null };
+    }
+
+    const activeConfigData = getActiveFirebaseConfig();
+    let app = null, db = null, auth = null;
+    let currentUser = null;
+    let isSignUpMode = false;
+    let cashflowChartInstance = null;
+    let categoryChartInstance = null;
+    let trendChartInstance = null;
+
+    // Inisialisasi Firebase App Tunggal
+    if (activeConfigData.config && activeConfigData.config.apiKey) {
+      try {
+        const apps = getApps();
+        app = apps.length > 0 ? apps[0] : initializeApp(activeConfigData.config);
+        auth = getAuth(app);
+        db = getFirestore(app);
+      } catch (e) {
+        console.error("Gagal inisialisasi Firebase App:", e);
+      }
+    }
+
+    // 5. Pembaruan Status Badge di UI
+    function updateFirebaseStatusBadge() {
+      const badge = document.getElementById('login-firebase-badge');
+      const dot = document.getElementById('login-status-dot');
+      const label = document.getElementById('login-status-label');
+      const cfgBanner = document.getElementById('cfg-status-banner');
+      const cfgDot = document.getElementById('cfg-status-dot');
+      const cfgText = document.getElementById('cfg-status-text');
+      const cfgSource = document.getElementById('cfg-source-badge');
+
+      if (auth && activeConfigData.config) {
+        if (badge) badge.className = "mb-4 p-2.5 neo-card flex items-center justify-between text-xs font-bold bg-emerald-100 transition";
+        if (dot) dot.className = "w-3 h-3 rounded-full border border-slate-900 bg-emerald-400";
+        if (label) label.innerText = `Firebase: Terhubung (${activeConfigData.config.projectId})`;
+        if (cfgBanner) cfgBanner.className = "p-3.5 rounded-xl border-2 border-slate-900 flex items-center justify-between text-xs font-bold bg-emerald-50";
+        if (cfgDot) cfgDot.className = "w-3.5 h-3.5 rounded-full border border-slate-900 bg-emerald-400";
+        if (cfgText) cfgText.innerText = `Status: Terhubung (${activeConfigData.config.projectId})`;
+        if (cfgSource) cfgSource.innerText = `Sumber: ${activeConfigData.source}`;
+      } else {
+        if (badge) badge.className = "mb-4 p-2.5 neo-card flex items-center justify-between text-xs font-bold bg-amber-100 transition";
+        if (dot) dot.className = "w-3 h-3 rounded-full border border-slate-900 bg-amber-400";
+        if (label) label.innerText = "Firebase: Belum Dikonfigurasi";
+        if (cfgBanner) cfgBanner.className = "p-3.5 rounded-xl border-2 border-slate-900 flex items-center justify-between text-xs font-bold bg-amber-50";
+        if (cfgDot) cfgDot.className = "w-3.5 h-3.5 rounded-full border border-slate-900 bg-amber-400";
+        if (cfgText) cfgText.innerText = "Status: Belum Dikonfigurasi";
+        if (cfgSource) cfgSource.innerText = "Sumber: Belum ada";
+      }
+    }
+
+    // 6. Kontrol Modal Pengaturan Firebase
+    window.toggleFirebaseModal = function (show) {
+      const modal = document.getElementById('firebase-config-modal');
+      if (!modal) return;
+      if (show) {
+        modal.classList.remove('hidden');
+        // Isi form dengan konfigurasi yang sedang aktif
+        const cfg = activeConfigData.config || {};
+        document.getElementById('cfg-apiKey').value = cfg.apiKey || '';
+        document.getElementById('cfg-projectId').value = cfg.projectId || '';
+        document.getElementById('cfg-appId').value = cfg.appId || '';
+        document.getElementById('cfg-authDomain').value = cfg.authDomain || '';
+        document.getElementById('cfg-storageBucket').value = cfg.storageBucket || '';
+        document.getElementById('cfg-messagingSenderId').value = cfg.messagingSenderId || '';
+        hideModalFeedback();
+      } else {
+        modal.classList.add('hidden');
+      }
+    };
+
+    window.switchConfigTab = function (tab) {
+      const tabForm = document.getElementById('tab-content-form');
+      const tabSnippet = document.getElementById('tab-content-snippet');
+      const btnForm = document.getElementById('tab-btn-form');
+      const btnSnippet = document.getElementById('tab-btn-snippet');
+
+      if (tab === 'form') {
+        tabForm.classList.remove('hidden');
+        tabSnippet.classList.add('hidden');
+        btnForm.className = "py-2 rounded-lg bg-emerald-300 border-2 border-slate-900 shadow-[2px_2px_0px_#1e293b] transition";
+        btnSnippet.className = "py-2 rounded-lg bg-transparent text-slate-600 hover:text-slate-900 transition";
+      } else {
+        tabSnippet.classList.remove('hidden');
+        tabForm.classList.add('hidden');
+        btnSnippet.className = "py-2 rounded-lg bg-emerald-300 border-2 border-slate-900 shadow-[2px_2px_0px_#1e293b] transition";
+        btnForm.className = "py-2 rounded-lg bg-transparent text-slate-600 hover:text-slate-900 transition";
+      }
+    };
+
+    function showModalFeedback(msg, type = 'info') {
+      const el = document.getElementById('cfg-feedback-msg');
+      if (!el) return;
+      el.className = `p-3 rounded-xl border-2 border-slate-900 text-xs font-bold shadow-[2px_2px_0px_#1e293b] ${type === 'error' ? 'bg-rose-100 text-rose-900' : type === 'success' ? 'bg-emerald-100 text-emerald-950' : 'bg-sky-100 text-sky-950'}`;
+      el.innerText = msg;
+      el.classList.remove('hidden');
+    }
+
+    function hideModalFeedback() {
+      const el = document.getElementById('cfg-feedback-msg');
+      if (el) el.classList.add('hidden');
+    }
+
+    function getFormConfigValues() {
+      return {
+        apiKey: document.getElementById('cfg-apiKey').value.trim(),
+        projectId: document.getElementById('cfg-projectId').value.trim(),
+        appId: document.getElementById('cfg-appId').value.trim(),
+        authDomain: document.getElementById('cfg-authDomain').value.trim() || `${document.getElementById('cfg-projectId').value.trim()}.firebaseapp.com`,
+        storageBucket: document.getElementById('cfg-storageBucket').value.trim() || `${document.getElementById('cfg-projectId').value.trim()}.firebasestorage.app`,
+        messagingSenderId: document.getElementById('cfg-messagingSenderId').value.trim(),
+      };
+    }
+
+    window.parseSnippetToForm = function () {
+      const text = document.getElementById('cfg-snippet-text').value;
+      if (!text.trim()) {
+        showModalFeedback("Tempelkan snippet kode firebaseConfig terlebih dahulu.", "error");
+        return;
+      }
+      const extract = (key) => {
+        const re = new RegExp(`["']?${key}["']?\\s*:\\s*["']([^"']+)["']`);
+        const match = text.match(re);
+        return match ? match[1] : '';
+      };
+
+      const apiKey = extract('apiKey');
+      const projectId = extract('projectId');
+      const appId = extract('appId');
+      const authDomain = extract('authDomain');
+      const storageBucket = extract('storageBucket');
+      const messagingSenderId = extract('messagingSenderId');
+
+      if (!apiKey || !projectId) {
+        showModalFeedback("Tidak dapat menemukan 'apiKey' atau 'projectId' pada teks yang ditempelkan.", "error");
+        return;
+      }
+
+      document.getElementById('cfg-apiKey').value = apiKey;
+      document.getElementById('cfg-projectId').value = projectId;
+      document.getElementById('cfg-appId').value = appId;
+      document.getElementById('cfg-authDomain').value = authDomain;
+      document.getElementById('cfg-storageBucket').value = storageBucket;
+      document.getElementById('cfg-messagingSenderId').value = messagingSenderId;
+
+      switchConfigTab('form');
+      showModalFeedback("Snippet berhasil diekstrak ke kolom form! Silakan tekan 'Simpan & Terapkan' atau 'Uji Koneksi'.", "success");
+    };
+
+    // Uji Koneksi Riil ke Firebase
+    window.testConnectionFromModal = async function () {
+      const cfg = getFormConfigValues();
+      if (!cfg.apiKey || !cfg.projectId || !cfg.appId) {
+        showModalFeedback("Kolom API Key, Project ID, dan App ID wajib diisi untuk pengujian.", "error");
+        return;
+      }
+
+      const btnTest = document.getElementById('btn-test-connection');
+      const originalText = btnTest.innerHTML;
+      btnTest.disabled = true;
+      btnTest.innerHTML = `<span>⏳ Menguji...</span>`;
+      hideModalFeedback();
+
+      let testApp = null;
+      try {
+        const testName = `test-probe-${Date.now()}`;
+        testApp = initializeApp(cfg, testName);
+        const testAuth = getAuth(testApp);
+        if (!testAuth) throw new Error("Gagal menginisialisasi Auth SDK");
+
+        // Ping REST endpoint Identity Toolkit Firebase untuk verifikasi keabsahan API Key
+        const probeUrl = `https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri?key=${encodeURIComponent(cfg.apiKey)}`;
+        const res = await fetch(probeUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ continueUri: window.location.href })
+        });
+        const resData = await res.json();
+        if (resData.error && (resData.error.message.includes('API key not valid') || resData.error.message.includes('INVALID_KEY'))) {
+          throw new Error("API Key ditolak oleh server Firebase (API key not valid).");
+        }
+
+        showModalFeedback(`✓ Koneksi Firebase Berhasil! Project ID '${cfg.projectId}' dan API Key valid.`, "success");
+        window.showToast("Koneksi Firebase Berhasil!", "success");
+      } catch (err) {
+        showModalFeedback(`✕ Gagal Terhubung: ${err.message}`, "error");
+        window.showToast("Pengujian koneksi gagal.", "error");
+      } finally {
+        if (testApp) {
+          try { await deleteApp(testApp); } catch (e) {}
+        }
+        btnTest.disabled = false;
+        btnTest.innerHTML = originalText;
+      }
+    };
+
+    // Simpan Konfigurasi ke LocalStorage
+    window.saveConfigFromModal = function () {
+      const cfg = getFormConfigValues();
+      if (!cfg.apiKey || !cfg.projectId || !cfg.appId) {
+        showModalFeedback("Kolom API Key, Project ID, dan App ID wajib diisi.", "error");
+        return;
+      }
+      try {
+        localStorage.setItem('dompi-firebase-config', JSON.stringify(cfg));
+        window.showToast("Konfigurasi Firebase berhasil disimpan! Memuat ulang...", "success");
+        setTimeout(() => {
+          window.location.reload();
+        }, 600);
+      } catch (err) {
+        showModalFeedback("Gagal menyimpan ke penyimpanan lokal: " + err.message, "error");
+      }
+    };
+
+    // Reset Konfigurasi
+    window.resetConfigFromModal = function () {
+      if (confirm("Hapus konfigurasi Firebase yang tersimpan di browser ini?")) {
+        localStorage.removeItem('dompi-firebase-config');
+        window.showToast("Konfigurasi Firebase telah dihapus.", "info");
+        setTimeout(() => {
+          window.location.reload();
+        }, 500);
+      }
+    };
+
+    // 7. Toggle Mode Login / Registrasi
+    window.toggleAuthMode = function () {
+      isSignUpMode = !isSignUpMode;
+      showLoginError('');
+      const btnSubmit = document.getElementById('btn-login-submit');
+      const btnSwitch = document.getElementById('btn-switch-mode');
+      if (isSignUpMode) {
+        btnSubmit.innerHTML = `<span>Daftar Akun Baru</span><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>`;
+        btnSwitch.innerText = "Sudah punya akun? Masuk disini";
+      } else {
+        btnSubmit.innerHTML = `<span>Masuk Sekarang</span><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>`;
+        btnSwitch.innerText = "Belum punya akun? Daftar akun baru";
+      }
+    };
+
+    // 8. Penanganan Autentikasi (Login & Registrasi)
+    window.handleAuth = async function (e) {
+      e.preventDefault();
+      showLoginError('');
+
+      if (!auth) {
+        showLoginError("Konfigurasi Firebase belum terpasang. Klik tombol 'Atur' di atas untuk memasukkan kredensial Firebase Anda.");
+        window.showToast("Konfigurasi Firebase diperlukan untuk autentikasi.", "error");
+        window.toggleFirebaseModal(true);
+        return;
+      }
+
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+
+      if (!email || !password) {
+        showLoginError("Silakan isi alamat email dan kata sandi.");
+        return;
+      }
+
+      const btnSubmit = document.getElementById('btn-login-submit');
+      const originalBtnHTML = btnSubmit.innerHTML;
+      btnSubmit.disabled = true;
+      btnSubmit.innerHTML = `<span>Memproses...</span>`;
+
+      try {
+        if (isSignUpMode) {
+          const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+          window.showToast("Pendaftaran akun berhasil! Selamat datang di Dompi.", "success");
+        } else {
+          const userCredential = await signInWithEmailAndPassword(auth, email, password);
+          window.showToast("Login berhasil! Membuka dashboard...", "success");
+        }
+      } catch (err) {
+        console.error("Autentikasi gagal:", err);
+        const translatedMsg = translateFirebaseError(err);
+        showLoginError(translatedMsg);
+        window.showToast(translatedMsg, "error");
+      } finally {
+        btnSubmit.disabled = false;
+        btnSubmit.innerHTML = originalBtnHTML;
+      }
+    };
+
+    // 9. Logout Pengguna
+    window.logout = async function () {
+      try {
+        if (auth) {
+          await signOut(auth);
+        }
+      } catch (err) {
+        console.error("Gagal logout:", err);
+      }
+      currentUser = null;
+      document.getElementById('auth-screen').classList.remove('hidden');
+      window.showToast("Anda telah keluar dari akun Dompet Pintar.", "info");
+    };
+
+    // 10. Modal Transaksi
+    window.toggleModal = function (show) {
+      const modal = document.getElementById('transaction-modal');
+      if (!modal) return;
+      if (show) {
+        modal.classList.remove('hidden');
+      } else {
+        modal.classList.add('hidden');
+      }
+    };
+
+    window.switchType = function (type) {
+      const labelMasuk = document.getElementById('label-pemasukan');
+      const labelKeluar = document.getElementById('label-pengeluaran');
+      if (!labelMasuk || !labelKeluar) return;
+      if (type === 'pemasukan') {
+        labelMasuk.className = "neo-input p-2.5 flex items-center justify-center space-x-2 cursor-pointer bg-emerald-200 text-slate-900 font-bold text-xs";
+        labelKeluar.className = "neo-input p-2.5 flex items-center justify-center space-x-2 cursor-pointer bg-white text-slate-700 font-bold text-xs";
+      } else {
+        labelKeluar.className = "neo-input p-2.5 flex items-center justify-center space-x-2 cursor-pointer bg-rose-200 text-slate-900 font-bold text-xs";
+        labelMasuk.className = "neo-input p-2.5 flex items-center justify-center space-x-2 cursor-pointer bg-white text-slate-700 font-bold text-xs";
+      }
+    };
+
+    // 11. Catat Transaksi ke Firestore
+    window.addTransaction = async function (e) {
+      e.preventDefault();
+      if (!currentUser || !db) {
+        window.showToast("Sesi login atau database belum siap.", "error");
+        return;
+      }
+
+      const title = document.getElementById('tx-title').value.trim();
+      const amount = parseFloat(document.getElementById('tx-amount').value);
+      const category = document.getElementById('tx-category').value;
+      const typeRadio = document.querySelector('input[name="type"]:checked');
+      const type = typeRadio ? typeRadio.value : 'pemasukan';
+
+      if (!title || isNaN(amount) || amount <= 0) {
+        window.showToast("Harap isi keterangan dan nominal transaksi dengan benar.", "error");
+        return;
+      }
+
+      const txData = {
+        title,
+        amount,
+        category,
+        type,
+        date: new Date().toISOString()
+      };
+
+      try {
+        const colRef = collection(db, 'users', currentUser.uid, 'transactions');
+        await addDoc(colRef, txData);
+        document.getElementById('transaction-form').reset();
+        window.toggleModal(false);
+        window.showToast("Transaksi baru berhasil disimpan ke cloud!", "success");
+      } catch (err) {
+        console.error("Gagal menyimpan transaksi:", err);
+        window.showToast("Gagal menyimpan transaksi: " + err.message, "error");
+      }
+    };
+
+    // 12. Inisialisasi Saat Halaman Siap
+    window.addEventListener('DOMContentLoaded', () => {
+      updateFirebaseStatusBadge();
+
+      // Reset inline error saat user mengetik
+      document.getElementById('auth-email')?.addEventListener('input', () => showLoginError(''));
+      document.getElementById('auth-password')?.addEventListener('input', () => showLoginError(''));
+
+      // Inisialisasi Chart Arus Kas
+      const elCashflow = document.getElementById('cashflowChart');
+      if (elCashflow) {
+        const ctxCashflow = elCashflow.getContext('2d');
+        cashflowChartInstance = new Chart(ctxCashflow, {
+          type: 'bar',
+          data: {
+            labels: ['Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov'],
+            datasets: [
+              { label: 'Pemasukan', data: [4e6, 5e6, 6.5e6, 7e6, 8e6, 8.5e6], backgroundColor: '#10b981', borderColor: '#1e293b', borderWidth: 2, borderRadius: 6 },
+              { label: 'Pengeluaran', data: [2e6, 2.2e6, 3e6, 2.5e6, 2.8e6, 360500], backgroundColor: '#fb7185', borderColor: '#1e293b', borderWidth: 2, borderRadius: 6 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'top', labels: { font: { family: 'Plus Jakarta Sans', weight: 'bold', size: 11 } } } },
+            scales: {
+              x: { grid: { display: false }, ticks: { font: { weight: 'bold' } } },
+              y: { grid: { color: '#f1f5f9' }, ticks: { font: { weight: 'bold', size: 10 } } }
+            }
+          }
+        });
+      }
+
+      // Inisialisasi Chart Donat Kategori
+      const elCategory = document.getElementById('categoryChart');
+      if (elCategory) {
+        const ctxCategory = elCategory.getContext('2d');
+        categoryChartInstance = new Chart(ctxCategory, {
+          type: 'doughnut',
+          data: {
+            labels: ['Makanan', 'Transportasi', 'Belanja', 'Langganan'],
+            datasets: [{
+              data: [8, 9, 68, 15],
+              backgroundColor: ['#34d399', '#38bdf8', '#fbbf24', '#cbd5e1'],
+              borderColor: '#1e293b',
+              borderWidth: 2
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            cutout: '75%'
+          }
+        });
+      }
+
+      // Inisialisasi Chart Tren Saldo
+      const elTrend = document.getElementById('trendChart');
+      if (elTrend) {
+        const ctxTrend = elTrend.getContext('2d');
+        trendChartInstance = new Chart(ctxTrend, {
+          type: 'line',
+          data: {
+            labels: ['Agu', 'Sep', 'Okt', 'Nov'],
+            datasets: [{
+              data: [5e6, 7.2e6, 9.8e6, 12456800],
+              borderColor: '#10b981',
+              backgroundColor: 'rgba(16, 185, 129, 0.1)',
+              borderWidth: 3,
+              fill: true,
+              tension: 0.3,
+              pointBackgroundColor: '#1e293b',
+              pointBorderColor: '#10b981',
+              pointBorderWidth: 2,
+              pointRadius: 4
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { x: { display: false }, y: { display: false } }
+          }
+        });
+      }
+
+      // 13. Listener Status Autentikasi Pengguna
+      if (auth) {
+        onAuthStateChanged(auth, async (user) => {
+          if (user) {
+            currentUser = user;
+            document.getElementById('auth-screen').classList.add('hidden');
+            const emailName = user.displayName || (user.email ? user.email.split('@')[0] : 'Pengguna');
+            document.getElementById('sidebar-username').innerText = emailName;
+            document.getElementById('topbar-username').innerText = emailName;
+            document.getElementById('sidebar-avatar').innerText = emailName.charAt(0).toUpperCase();
+            document.getElementById('topbar-avatar').innerText = emailName.charAt(0).toUpperCase();
+            document.getElementById('header-greeting').innerText = `Selamat datang, ${emailName}`;
+
+            // Langganan Realtime Transaksi Firestore Pengguna
+            if (db) {
+              const txQuery = query(collection(db, 'users', user.uid, 'transactions'));
+              onSnapshot(txQuery, (snapshot) => {
+                let totalSaldo = 0;
+                let totalPemasukan = 0;
+                let totalPengeluaran = 0;
+                let catTotals = { Makanan: 0, Transportasi: 0, Belanja: 0, Langganan: 0 };
+                let tbody = document.getElementById('transaction-list');
+                tbody.innerHTML = '';
+
+                snapshot.forEach((docSnap) => {
+                  const data = docSnap.data();
+                  const amount = Number(data.amount) || 0;
+                  if (data.type === 'pemasukan') {
+                    totalSaldo += amount;
+                    totalPemasukan += amount;
+                  } else {
+                    totalSaldo -= amount;
+                    totalPengeluaran += amount;
+                    if (catTotals[data.category] !== undefined) {
+                      catTotals[data.category] += amount;
+                    }
+                  }
+
+                  const tr = document.createElement('tr');
+                  tr.innerHTML = `
+                    <td class="py-3.5 px-4 font-extrabold text-slate-900">${data.title}</td>
+                    <td class="py-3.5 px-4"><span class="px-2.5 py-1 ${data.type === 'pemasukan' ? 'bg-emerald-100' : 'bg-amber-100'} border border-slate-900 text-slate-900 rounded-lg font-bold">${data.category}</span></td>
+                    <td class="py-3.5 px-4 text-slate-500 font-medium">${new Date(data.date).toLocaleDateString('id-ID')}</td>
+                    <td class="py-3.5 px-4 text-right font-extrabold ${data.type === 'pemasukan' ? 'text-emerald-600' : 'text-rose-600'}">${data.type === 'pemasukan' ? '+' : '-'} Rp ${amount.toLocaleString('id-ID')}</td>
+                  `;
+                  tbody.appendChild(tr);
+                });
+
+                document.getElementById('display-saldo').innerText = `Rp ${totalSaldo.toLocaleString('id-ID')}`;
+                document.getElementById('display-pemasukan').innerText = `Rp ${totalPemasukan.toLocaleString('id-ID')}`;
+                document.getElementById('display-pengeluaran').innerText = `Rp ${totalPengeluaran.toLocaleString('id-ID')}`;
+              }, (error) => {
+                console.error("Firestore error:", error);
+              });
+            }
+          } else {
+            currentUser = null;
+            document.getElementById('auth-screen').classList.remove('hidden');
+          }
+        });
+      } else {
+        document.getElementById('auth-screen').classList.remove('hidden');
+      }
+    });
+  </script>
+
+  <!-- Container Notifikasi Toast Modern -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[9999] flex flex-col gap-2.5 pointer-events-none max-w-sm w-full px-4"></div>
+</body>
+
+</html>

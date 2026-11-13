@@ -1,0 +1,75 @@
+import { getApp, getApps, initializeApp, type FirebaseOptions } from 'firebase/app'
+import { getAuth } from 'firebase/auth'
+import { getFirestore } from 'firebase/firestore'
+
+function getStoredConfig(): Partial<FirebaseOptions> {
+  try {
+    const raw = typeof window !== 'undefined' ? localStorage.getItem('dompi-firebase-config') : null
+    if (raw) return JSON.parse(raw) as Partial<FirebaseOptions>
+  } catch (e) {
+    console.error('Gagal membaca konfigurasi Firebase dari penyimpanan lokal.', e)
+  }
+  return {}
+}
+
+const storedConfig = getStoredConfig()
+
+const firebaseConfig: FirebaseOptions = {
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || storedConfig.apiKey,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || storedConfig.authDomain,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || storedConfig.projectId,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || storedConfig.storageBucket,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || storedConfig.messagingSenderId,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID || storedConfig.appId,
+}
+
+const requiredKeys = ['apiKey', 'authDomain', 'projectId', 'appId'] as const
+
+/** Daftar konfigurasi Firebase yang belum diisi. */
+export const missingFirebaseKeys = requiredKeys.filter(key => !firebaseConfig[key])
+export const isFirebaseConfigured = missingFirebaseKeys.length === 0
+
+export function saveFirebaseConfig(options: FirebaseOptions) {
+  try {
+    localStorage.setItem('dompi-firebase-config', JSON.stringify(options))
+    window.location.reload()
+  } catch (e) {
+    console.error('Gagal menyimpan konfigurasi.', e)
+  }
+}
+
+export function clearFirebaseConfig() {
+  try {
+    localStorage.removeItem('dompi-firebase-config')
+    window.location.reload()
+  } catch (e) {
+    console.error('Gagal menghapus konfigurasi.', e)
+  }
+}
+
+const app = isFirebaseConfigured ? (getApps().length ? getApp() : initializeApp(firebaseConfig)) : null
+
+export const auth = app ? getAuth(app) : null
+export const db = app ? getFirestore(app) : null
+
+/** Menerjemahkan kode error Firebase menjadi pesan berbahasa Indonesia. */
+export function firebaseErrorMessage(error: unknown): string {
+  const code = typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : ''
+  switch (code) {
+    case 'auth/invalid-email': return 'Format email tidak valid.'
+    case 'auth/user-disabled': return 'Akun ini telah dinonaktifkan.'
+    case 'auth/user-not-found':
+    case 'auth/wrong-password':
+    case 'auth/invalid-credential':
+    case 'auth/invalid-login-credentials': return 'Email atau kata sandi salah.'
+    case 'auth/email-already-in-use': return 'Email ini sudah terdaftar. Silakan masuk.'
+    case 'auth/weak-password': return 'Kata sandi terlalu lemah.'
+    case 'auth/too-many-requests': return 'Terlalu banyak percobaan. Coba lagi beberapa saat lagi.'
+    case 'auth/network-request-failed': return 'Koneksi internet bermasalah. Periksa jaringanmu.'
+    case 'auth/operation-not-allowed': return 'Login email & kata sandi belum diaktifkan di Firebase Console.'
+    case 'permission-denied': return 'Akses ditolak. Periksa aturan keamanan Firestore.'
+    case 'unavailable': return 'Server sedang tidak dapat dijangkau. Coba lagi.'
+    default: return error instanceof Error ? error.message : 'Terjadi kesalahan. Coba lagi.'
+  }
+}
+

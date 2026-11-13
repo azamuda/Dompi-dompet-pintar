@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Neo-Brutalist shadow -->
+  <rect x="8" y="14" width="50" height="42" rx="14" fill="#1e293b" />
+  <!-- Wallet main body (Mint) with 3px black border -->
+  <rect x="6" y="12" width="50" height="42" rx="14" fill="#a7f3d0" stroke="#000000" stroke-width="3" />
+  <!-- Wallet top flap (Warm Yellow/Sun) with black border -->
+  <path d="M6 24C6 17.3726 11.3726 12 18 12H44C50.6274 12 56 17.3726 56 24V28H6V24Z" fill="#fde68a" stroke="#000000" stroke-width="3" stroke-linejoin="round" />
+  <!-- Wallet clasp tab -->
+  <rect x="36" y="27" width="22" height="14" rx="6" fill="#fecdd3" stroke="#000000" stroke-width="3" />
+  <!-- Clasp button (Gold) -->
+  <circle cx="44" cy="34" r="3" fill="#fbbf24" stroke="#000000" stroke-width="2.5" />
+</svg>

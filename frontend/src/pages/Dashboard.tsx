@@ -74,7 +74,7 @@ export default function Dashboard() {
     const monthIncome = sumBy(monthTx, 'income')
     if (monthIncome && monthExpense > monthIncome) list.push({ id: 'over', emoji: '📉', title: 'Pengeluaran melebihi pemasukan', detail: `Bulan ini selisih ${rupiah(monthExpense - monthIncome)}`, tone: 'bg-rose' })
     for (const tx of transactions.slice(0, 3)) {
-      list.push({ id: `t-${tx.id}`, emoji: tx.type === 'income' ? '💰' : '🧾', title: tx.note, detail: `${tx.type === 'income' ? '+' : '−'}${rupiah(tx.amount)} · ${tx.wallet}`, tone: 'bg-white' })
+      list.push({ id: `t-${tx.id}`, emoji: tx.type === 'income' ? '💰' : '🧾', title: tx.note || tx.category, detail: `${tx.type === 'income' ? '+' : '−'}${rupiah(tx.amount)} · ${tx.wallet}`, tone: 'bg-white' })
     }
     return list
   }, [transactions, budgets, now])

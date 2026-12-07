@@ -3,44 +3,43 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\BudgetResource;
 use App\Models\Budget;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\Gate;
 
 class BudgetController extends Controller
 {
     /**
      * Daftar anggaran pengguna.
      */
-    public function index(Request $request): JsonResponse
+    public function index(Request $request): AnonymousResourceCollection
     {
         $budgets = $request->user()
             ->budgets()
             ->orderBy('category')
             ->get();
 
-        return response()->json([
-            'data' => $budgets->map(fn (Budget $budget) => [
-                'id' => (string) $budget->id,
-                'category' => $budget->category,
-                'limit' => (float) $budget->limit,
-                'updated_at' => $budget->updated_at,
-            ]),
-        ]);
+        return BudgetResource::collection($budgets);
     }
 
     /**
      * Menyimpan atau memperbarui anggaran per kategori.
      */
-    public function store(Request $request): JsonResponse
+    public function store(Request $request): BudgetResource
     {
         $validated = $request->validate([
             'category' => ['required', 'string', 'max:50'],
-            'limit' => ['required', 'numeric', 'min:1'],
+            'limit' => ['required', 'numeric', 'min:1', 'max:9999999999999'],
         ], [
             'category.required' => 'Kategori wajib dipilih.',
+            'category.max' => 'Kategori maksimal 50 karakter.',
             'limit.required' => 'Batas anggaran wajib diisi.',
+            'limit.numeric' => 'Batas anggaran harus berupa angka.',
             'limit.min' => 'Batas anggaran minimal Rp1.',
+            'limit.max' => 'Batas anggaran terlalu besar.',
         ]);
 
         $budget = $request->user()->budgets()->updateOrCreate(
@@ -48,25 +47,16 @@ class BudgetController extends Controller
             ['limit' => $validated['limit']]
         );
 
-        return response()->json([
-            'message' => 'Anggaran berhasil disimpan.',
-            'data' => [
-                'id' => (string) $budget->id,
-                'category' => $budget->category,
-                'limit' => (float) $budget->limit,
-                'updated_at' => $budget->updated_at,
-            ],
-        ]);
+        return (new BudgetResource($budget))
+            ->additional(['message' => 'Anggaran berhasil disimpan.']);
     }
 
     /**
      * Menghapus anggaran.
      */
-    public function destroy(Request $request, Budget $budget): JsonResponse
+    public function destroy(Budget $budget): JsonResponse
     {
-        if ($budget->user_id !== $request->user()->id) {
-            return response()->json(['message' => 'Akses ditolak.'], 403);
-        }
+        Gate::authorize('delete', $budget);
 
         $budget->delete();
 

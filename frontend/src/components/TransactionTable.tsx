@@ -16,7 +16,8 @@ export default function TransactionTable({ transactions, loading, onDelete, onAd
   const [deleting, setDeleting] = useState<string | null>(null)
 
   const remove = async (tx: Transaction) => {
-    if (!onDelete || !window.confirm(`Hapus transaksi "${tx.note}" sebesar ${rupiah(tx.amount)}?`)) return
+    const label = tx.note || tx.category
+    if (!onDelete || !window.confirm(`Hapus transaksi "${label}" sebesar ${rupiah(tx.amount)}?`)) return
     setDeleting(tx.id)
     try {
       await onDelete(tx.id)
@@ -51,7 +52,7 @@ export default function TransactionTable({ transactions, loading, onDelete, onAd
             <td className="px-4 py-3">
               <div className="flex items-center gap-3">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border-2 border-black text-base" style={{ backgroundColor: categoryMeta(tx.category).color }}>{categoryMeta(tx.category).emoji}</span>
-                <span className="max-w-[220px] truncate font-bold">{tx.note}</span>
+                <span className="max-w-[220px] truncate font-bold">{tx.note || tx.category}</span>
               </div>
             </td>
             <td className="px-4 py-3"><span className="rounded-full border-2 border-black bg-white px-2.5 py-0.5 text-xs font-bold">{tx.category}</span></td>
@@ -61,7 +62,7 @@ export default function TransactionTable({ transactions, loading, onDelete, onAd
               {tx.type === 'income' ? '+' : '−'} {rupiah(tx.amount)}
             </td>
             {onDelete && <td className="px-2 py-3 text-center">
-              <button onClick={() => remove(tx)} disabled={deleting === tx.id} aria-label={`Hapus ${tx.note}`}
+              <button onClick={() => remove(tx)} disabled={deleting === tx.id} aria-label={`Hapus ${tx.note || tx.category}`}
                 className="grid h-8 w-8 place-items-center rounded-lg border-2 border-transparent text-slate-500 transition hover:border-black hover:bg-rose hover:text-ink">
                 {deleting === tx.id ? <Spinner /> : <Trash2 size={15} />}
               </button>
@@ -76,11 +77,11 @@ export default function TransactionTable({ transactions, loading, onDelete, onAd
       {transactions.map(tx => <li key={tx.id} className="flex items-center gap-3 rounded-xl border-2 border-black bg-white p-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border-2 border-black text-lg" style={{ backgroundColor: categoryMeta(tx.category).color }}>{categoryMeta(tx.category).emoji}</span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold">{tx.note}</p>
+          <p className="truncate text-sm font-bold">{tx.note || tx.category}</p>
           <p className="text-xs font-semibold text-slate-500">{tx.category} · {tx.wallet} · {formatDate(tx.date)}</p>
         </div>
         <p className={cx('whitespace-nowrap font-display text-sm font-bold', tx.type === 'income' ? 'text-emerald-600' : 'text-rose-600')}>{tx.type === 'income' ? '+' : '−'}{rupiah(tx.amount)}</p>
-        {onDelete && <button onClick={() => remove(tx)} disabled={deleting === tx.id} aria-label={`Hapus ${tx.note}`} className="text-slate-400 hover:text-rose-600">
+        {onDelete && <button onClick={() => remove(tx)} disabled={deleting === tx.id} aria-label={`Hapus ${tx.note || tx.category}`} className="text-slate-400 hover:text-rose-600">
           {deleting === tx.id ? <Spinner /> : <Trash2 size={15} />}
         </button>}
       </li>)}

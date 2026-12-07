@@ -1,70 +1,39 @@
-# Dompi — Dompet Pintar
+# Dompi Frontend — React + TypeScript + Vite
 
-Dashboard keuangan pribadi berbahasa Indonesia dengan gaya **Neo-Brutalist pastel**. Dibangun dengan React 19, TypeScript, Vite, Tailwind CSS v4, Chart.js, serta **Firebase Authentication** dan **Cloud Firestore** untuk penyimpanan cloud per pengguna.
+Antarmuka SPA untuk **Dompi (Dompet Pintar)** dengan gaya **Neo-Brutalist pastel**, dibangun menggunakan React 19, TypeScript, Vite 8, Tailwind CSS v4, Chart.js, dan `vite-plugin-pwa`. Frontend ini terhubung ke backend Laravel REST API (autentikasi token Laravel Sanctum).
 
-## Fitur
+## Konfigurasi
 
-- **Autentikasi sungguhan** — daftar, masuk, dan lupa kata sandi dengan email & kata sandi (Firebase Auth), lengkap dengan validasi formulir dan pesan error berbahasa Indonesia.
-- **Dashboard** — kartu Total Saldo, Total Pemasukan, dan Total Pengeluaran yang dihitung real-time dari Firestore.
-- **Grafik Chart.js** — grafik batang Arus Kas bulanan dan diagram donat Kategori pengeluaran.
-- **Transaksi** — tabel riwayat, pencarian (Ctrl/⌘ + K), filter jenis & dompet, hapus transaksi, ekspor CSV.
-- **Modal catat transaksi** — pemasukan/pengeluaran, kategori, dompet, tanggal, catatan; saldo dan daftar langsung ter-update lewat `onSnapshot`.
-- **Dompet, Anggaran, Statistik, Pengaturan** — saldo per dompet, batas anggaran bulanan per kategori, insight ringkas, ubah nama profil.
-- **Notifikasi** — peringatan anggaran yang hampir/telah habis dan transaksi terbaru.
-- Sidebar responsif (drawer di mobile) + navigasi bawah, PWA auto-update.
+Salin `.env.example` menjadi `.env` (atau `.env.local`) bila perlu menyesuaikan URL API:
 
-## Menyiapkan Firebase
+```env
+VITE_API_URL=/api
+```
 
-1. Buat proyek di [Firebase Console](https://console.firebase.google.com/).
-2. **Authentication → Sign-in method** → aktifkan **Email/Password**.
-3. **Firestore Database** → buat database (mode produksi).
-4. **Project settings → Your apps** → tambahkan *Web app* dan salin konfigurasinya.
-5. Salin `.env.example` menjadi `.env.local` lalu isi nilainya:
+Secara default, Vite dev server mem-proxy seluruh permintaan `/api/*` ke `http://127.0.0.1:8000` (konfigurasi di `vite.config.ts`).
 
-   ```env
-   VITE_FIREBASE_API_KEY=...
-   VITE_FIREBASE_AUTH_DOMAIN=...
-   VITE_FIREBASE_PROJECT_ID=...
-   VITE_FIREBASE_STORAGE_BUCKET=...
-   VITE_FIREBASE_MESSAGING_SENDER_ID=...
-   VITE_FIREBASE_APP_ID=...
-   ```
-
-6. Terapkan aturan keamanan Firestore dari `firestore.rules` (salin ke tab **Rules** di console, atau jalankan `npx firebase-tools deploy --only firestore:rules`).
-
-## Jalankan
+## Perintah
 
 ```bash
 npm install
-npm run dev
+npm run dev      # Dev server di http://localhost:5173/dompi/
+npm run lint     # Oxlint
+npm run build    # TypeScript check + build produksi ke ../public/dompi/
+npm run preview  # Pratinjau hasil build
 ```
 
-Build produksi:
+## Struktur Kode
 
-```bash
-npm run build
-npm run preview
-```
-
-## Struktur data Firestore
-
-```
-users/{uid}                       → { name, email, createdAt }
-users/{uid}/transactions/{txId}   → { type: 'income'|'expense', amount, category, wallet, note, date: Timestamp, createdAt }
-users/{uid}/budgets/{category}    → { category, limit, updatedAt }
-```
-
-Aturan di `firestore.rules` memastikan setiap pengguna hanya dapat membaca dan menulis datanya sendiri serta memvalidasi bentuk dokumen transaksi & anggaran.
-
-## Struktur kode
-
-```
+```text
 src/
-  App.tsx                     gerbang autentikasi
-  lib/firebase.ts             inisialisasi Firebase + terjemahan error
-  lib/finance.ts              tipe, kategori, format rupiah, agregasi
-  context/AuthContext.tsx     login / register / reset / logout
-  hooks/useFinanceData.ts     langganan real-time Firestore + CRUD
-  components/                 UI dasar, Layout (sidebar & header), Charts, Modal, Tabel
-  pages/                      AuthPage, Dashboard, HomeView, OtherViews
+├── App.tsx                     # Gerbang autentikasi & lazy-load Dashboard
+├── components/                 # AddTransactionModal, Charts, Layout, TransactionTable, ui
+├── context/                    # AuthContext & definisi tipe konteks autentikasi
+├── hooks/                      # useAuth & useFinanceData
+├── lib/
+│   ├── api.ts                  # Client HTTP terpusat + manajemen token Sanctum
+│   ├── finance.ts              # Tipe, kategori, dompet, format rupiah, agregasi grafik
+│   ├── navigation.ts           # Daftar menu navigasi & tipe notifikasi
+│   └── utils.ts                # Helper className
+└── pages/                      # AuthPage, Dashboard, HomeView, OtherViews
 ```

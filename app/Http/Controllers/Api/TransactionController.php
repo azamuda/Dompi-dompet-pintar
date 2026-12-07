@@ -3,35 +3,48 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\TransactionResource;
 use App\Models\Transaction;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\Gate;
 
 class TransactionController extends Controller
 {
     /**
+     * Pesan validasi berbahasa Indonesia untuk transaksi.
+     *
+     * @var array<string, string>
+     */
+    private const MESSAGES = [
+        'type.required' => 'Jenis transaksi wajib dipilih.',
+        'type.in' => 'Jenis transaksi tidak valid.',
+        'amount.required' => 'Nominal wajib diisi.',
+        'amount.numeric' => 'Nominal harus berupa angka.',
+        'amount.min' => 'Nominal minimal Rp1.',
+        'amount.max' => 'Nominal terlalu besar.',
+        'category.required' => 'Kategori wajib dipilih.',
+        'category.max' => 'Kategori maksimal 50 karakter.',
+        'wallet.required' => 'Dompet wajib dipilih.',
+        'wallet.max' => 'Nama dompet maksimal 50 karakter.',
+        'note.max' => 'Catatan maksimal 120 karakter.',
+        'date.required' => 'Tanggal transaksi wajib diisi.',
+        'date.date_format' => 'Format tanggal harus YYYY-MM-DD.',
+    ];
+
+    /**
      * Daftar seluruh transaksi pengguna.
      */
-    public function index(Request $request): JsonResponse
+    public function index(Request $request): AnonymousResourceCollection
     {
         $transactions = $request->user()
             ->transactions()
-            ->orderBy('date', 'desc')
-            ->orderBy('id', 'desc')
+            ->orderByDesc('date')
+            ->orderByDesc('id')
             ->get();
 
-        return response()->json([
-            'data' => $transactions->map(fn (Transaction $tx) => [
-                'id' => (string) $tx->id,
-                'type' => $tx->type,
-                'amount' => (float) $tx->amount,
-                'category' => $tx->category,
-                'wallet' => $tx->wallet,
-                'note' => $tx->note ?? '',
-                'date' => $tx->date->format('Y-m-d'),
-                'created_at' => $tx->created_at,
-            ]),
-        ]);
+        return TransactionResource::collection($transactions);
     }
 
     /**
@@ -45,107 +58,62 @@ class TransactionController extends Controller
             'category' => ['required', 'string', 'max:50'],
             'wallet' => ['required', 'string', 'max:50'],
             'note' => ['nullable', 'string', 'max:120'],
-            'date' => ['required', 'date'],
-        ], [
-            'type.required' => 'Jenis transaksi wajib dipilih.',
-            'amount.required' => 'Nominal wajib diisi.',
-            'amount.min' => 'Nominal minimal Rp1.',
-            'category.required' => 'Kategori wajib dipilih.',
-            'wallet.required' => 'Dompet wajib dipilih.',
-            'note.max' => 'Catatan maksimal 120 karakter.',
-            'date.required' => 'Tanggal transaksi wajib diisi.',
-        ]);
+            'date' => ['required', 'date_format:Y-m-d'],
+        ], self::MESSAGES);
 
-        $tx = $request->user()->transactions()->create([
-            'type' => $validated['type'],
-            'amount' => $validated['amount'],
-            'category' => $validated['category'],
-            'wallet' => $validated['wallet'],
-            'note' => $validated['note'] ?? '',
-            'date' => $validated['date'],
-        ]);
+        $validated['note'] = trim($validated['note'] ?? '');
 
-        return response()->json([
-            'message' => 'Transaksi berhasil disimpan.',
-            'data' => [
-                'id' => (string) $tx->id,
-                'type' => $tx->type,
-                'amount' => (float) $tx->amount,
-                'category' => $tx->category,
-                'wallet' => $tx->wallet,
-                'note' => $tx->note ?? '',
-                'date' => $tx->date->format('Y-m-d'),
-                'created_at' => $tx->created_at,
-            ],
-        ], 201);
+        $transaction = $request->user()->transactions()->create($validated);
+
+        return (new TransactionResource($transaction))
+            ->additional(['message' => 'Transaksi berhasil disimpan.'])
+            ->response()
+            ->setStatusCode(201);
     }
 
     /**
      * Mengambil detail satu transaksi.
      */
-    public function show(Request $request, Transaction $transaction): JsonResponse
+    public function show(Transaction $transaction): TransactionResource
     {
-        if ($transaction->user_id !== $request->user()->id) {
-            return response()->json(['message' => 'Akses ditolak.'], 403);
-        }
+        Gate::authorize('view', $transaction);
 
-        return response()->json([
-            'data' => [
-                'id' => (string) $transaction->id,
-                'type' => $transaction->type,
-                'amount' => (float) $transaction->amount,
-                'category' => $transaction->category,
-                'wallet' => $transaction->wallet,
-                'note' => $transaction->note ?? '',
-                'date' => $transaction->date->format('Y-m-d'),
-                'created_at' => $transaction->created_at,
-            ],
-        ]);
+        return new TransactionResource($transaction);
     }
 
     /**
      * Memperbarui transaksi.
      */
-    public function update(Request $request, Transaction $transaction): JsonResponse
+    public function update(Request $request, Transaction $transaction): TransactionResource
     {
-        if ($transaction->user_id !== $request->user()->id) {
-            return response()->json(['message' => 'Akses ditolak.'], 403);
-        }
+        Gate::authorize('update', $transaction);
 
         $validated = $request->validate([
-            'type' => ['sometimes', 'in:income,expense'],
-            'amount' => ['sometimes', 'numeric', 'min:1', 'max:999999999999'],
-            'category' => ['sometimes', 'string', 'max:50'],
-            'wallet' => ['sometimes', 'string', 'max:50'],
-            'note' => ['nullable', 'string', 'max:120'],
-            'date' => ['sometimes', 'date'],
-        ]);
+            'type' => ['sometimes', 'required', 'in:income,expense'],
+            'amount' => ['sometimes', 'required', 'numeric', 'min:1', 'max:999999999999'],
+            'category' => ['sometimes', 'required', 'string', 'max:50'],
+            'wallet' => ['sometimes', 'required', 'string', 'max:50'],
+            'note' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'date' => ['sometimes', 'required', 'date_format:Y-m-d'],
+        ], self::MESSAGES);
+
+        // Kolom `note` tidak nullable di database, jadi nilai null diubah menjadi string kosong.
+        if (array_key_exists('note', $validated)) {
+            $validated['note'] = trim($validated['note'] ?? '');
+        }
 
         $transaction->update($validated);
 
-        return response()->json([
-            'message' => 'Transaksi berhasil diperbarui.',
-            'data' => [
-                'id' => (string) $transaction->id,
-                'type' => $transaction->type,
-                'amount' => (float) $transaction->amount,
-                'category' => $transaction->category,
-                'wallet' => $transaction->wallet,
-                'note' => $transaction->note ?? '',
-                'date' => $transaction->date->format('Y-m-d'),
-                'created_at' => $transaction->created_at,
-            ],
-        ]);
+        return (new TransactionResource($transaction))
+            ->additional(['message' => 'Transaksi berhasil diperbarui.']);
     }
 
     /**
      * Menghapus transaksi.
      */
-    public function destroy(Request $request, Transaction $transaction): JsonResponse
+    public function destroy(Transaction $transaction): JsonResponse
     {
-        if ($transaction->user_id !== $request->user()->id) {
-            return response()->json(['message' => 'Akses ditolak.'], 403);
-        }
+        Gate::authorize('delete', $transaction);
 
         $transaction->delete();
 

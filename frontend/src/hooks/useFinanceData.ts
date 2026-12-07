@@ -40,55 +40,58 @@ export function useFinanceData(uid: string | undefined) {
     error: '',
   })
 
-  const loadData = useCallback(async (targetUid: string) => {
-    try {
-      const [txRes, budgetRes] = await Promise.all([
-        api.get<{ data: ApiTransaction[] }>('/transactions'),
-        api.get<{ data: ApiBudget[] }>('/budgets'),
-      ])
-
-      const transactions: Transaction[] = txRes.data.map(item => ({
-        id: String(item.id),
-        type: item.type === 'income' ? 'income' : 'expense',
-        amount: Number(item.amount) || 0,
-        category: String(item.category ?? 'Lainnya'),
-        wallet: String(item.wallet ?? 'Tunai'),
-        note: String(item.note ?? ''),
-        // Mengonversi YYYY-MM-DD menjadi objek Date lokal tanpa pergeseran zona waktu
-        date: item.date ? new Date(item.date + 'T00:00:00') : new Date(),
-      }))
-
-      const budgets: Budget[] = budgetRes.data.map(item => ({
-        id: String(item.id),
-        category: String(item.category),
-        limit: Number(item.limit) || 0,
-      }))
-
-      setState({
-        uid: targetUid,
-        transactions,
-        budgets,
-        txReady: true,
-        error: '',
-      })
-    } catch (error) {
-      console.error('Gagal memuat data keuangan.', error)
-      setState(current => ({
-        ...current,
-        uid: targetUid,
-        txReady: true,
-        error: extractErrorMessage(error),
-      }))
-    }
-  }, [])
-
   useEffect(() => {
-    if (!uid) {
-      setState({ uid: null, transactions: [], budgets: [], txReady: false, error: '' })
-      return
+    if (!uid) return
+
+    let isCancelled = false
+
+    Promise.all([
+      api.get<{ data: ApiTransaction[] }>('/transactions'),
+      api.get<{ data: ApiBudget[] }>('/budgets'),
+    ])
+      .then(([txRes, budgetRes]) => {
+        if (isCancelled) return
+
+        const transactions: Transaction[] = txRes.data.map(item => ({
+          id: String(item.id),
+          type: item.type === 'income' ? 'income' : 'expense',
+          amount: Number(item.amount) || 0,
+          category: String(item.category ?? 'Lainnya'),
+          wallet: String(item.wallet ?? 'Tunai'),
+          note: String(item.note ?? ''),
+          // Mengonversi YYYY-MM-DD menjadi objek Date lokal tanpa pergeseran zona waktu
+          date: item.date ? new Date(item.date + 'T00:00:00') : new Date(),
+        }))
+
+        const budgets: Budget[] = budgetRes.data.map(item => ({
+          id: String(item.id),
+          category: String(item.category),
+          limit: Number(item.limit) || 0,
+        }))
+
+        setState({
+          uid,
+          transactions,
+          budgets,
+          txReady: true,
+          error: '',
+        })
+      })
+      .catch(error => {
+        if (isCancelled) return
+        console.error('Gagal memuat data keuangan.', error)
+        setState(current => ({
+          ...current,
+          uid,
+          txReady: true,
+          error: extractErrorMessage(error),
+        }))
+      })
+
+    return () => {
+      isCancelled = true
     }
-    loadData(uid)
-  }, [uid, loadData])
+  }, [uid])
 
   const addTransaction = useCallback(
     async (tx: NewTransaction) => {

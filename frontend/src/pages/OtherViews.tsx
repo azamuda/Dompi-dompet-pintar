@@ -3,7 +3,7 @@ import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import TransactionTable from '../components/TransactionTable'
 import { Button, Card, Field, SectionTitle, Select, Spinner, TextInput } from '../components/ui'
 import {
-  EXPENSE_CATEGORIES, WALLETS, categoryMeta, expenseByCategory, formatDate, isSameMonth, rupiah, sumBy,
+  EXPENSE_CATEGORIES, WALLETS, categoryMeta, expenseByCategory, formatDate, isSameMonth, rupiah, sumBy, toDateInput,
   type Budget, type Transaction, type TxType,
 } from '../lib/finance'
 import { extractErrorMessage } from '../lib/api'
@@ -44,7 +44,7 @@ export function TransactionsView({ transactions, loading, search, onSearch, onAd
     const url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }))
     const link = document.createElement('a')
     link.href = url
-    link.download = `dompi-transaksi-${new Date().toISOString().slice(0, 10)}.csv`
+    link.download = `dompi-transaksi-${toDateInput(new Date())}.csv`
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
@@ -144,6 +144,16 @@ export function BudgetsView({ transactions, budgets, onSave, onDelete }: {
     }
   }
 
+  const handleDelete = async (budget: Budget) => {
+    if (!window.confirm(`Hapus anggaran kategori "${budget.category}"?`)) return
+    setError('')
+    try {
+      await onDelete(budget.id)
+    } catch (reason) {
+      setError(extractErrorMessage(reason))
+    }
+  }
+
   const sorted = [...budgets].sort((a, b) => (spent.get(b.category) ?? 0) / b.limit - (spent.get(a.category) ?? 0) / a.limit)
 
   return <div className="grid gap-6">
@@ -163,7 +173,7 @@ export function BudgetsView({ transactions, budgets, onSave, onDelete }: {
                   <p className="text-xs font-semibold text-slate-500">{rupiah(used)} dari {rupiah(budget.limit)}</p>
                 </div>
                 <span className={cx('rounded-full border-2 border-black px-2.5 py-0.5 text-xs font-bold', percent >= 100 ? 'bg-rose' : percent >= 80 ? 'bg-sun' : 'bg-mint-soft')}>{percent}%</span>
-                <button onClick={() => onDelete(budget.id)} aria-label={`Hapus anggaran ${budget.category}`} className="text-slate-400 hover:text-rose-600"><Trash2 size={16} /></button>
+                <button onClick={() => handleDelete(budget)} aria-label={`Hapus anggaran ${budget.category}`} className="text-slate-400 hover:text-rose-600"><Trash2 size={16} /></button>
               </div>
               <div className="h-4 overflow-hidden rounded-full border-2 border-black bg-cream">
                 <div className={cx('h-full border-r-2 border-black transition-all', percent >= 100 ? 'bg-rose-deep' : percent >= 80 ? 'bg-sun-deep' : 'bg-mint-deep')}
@@ -215,7 +225,7 @@ export function StatsView({ transactions, loading }: { transactions: Transaction
       {[
         { label: 'Rasio tabungan', value: `${savingRate}%`, note: 'dari total pemasukan', tone: 'bg-sky' },
         { label: 'Rata-rata belanja harian', value: rupiah(Math.round(dailyAverage)), note: `dari ${activeDays} hari aktif`, tone: 'bg-lilac' },
-        { label: 'Pengeluaran terbesar', value: biggest ? rupiah(biggest.amount) : '-', note: biggest ? `${biggest.note} · ${formatDate(biggest.date)}` : 'belum ada data', tone: 'bg-rose' },
+        { label: 'Pengeluaran terbesar', value: biggest ? rupiah(biggest.amount) : '-', note: biggest ? `${biggest.note || biggest.category} · ${formatDate(biggest.date)}` : 'belum ada data', tone: 'bg-rose' },
       ].map(item => <div key={item.label} className={cx('brutal p-5', item.tone)}>
         <p className="text-sm font-bold">{item.label}</p>
         <p className="mt-2 font-display text-2xl font-bold">{item.value}</p>

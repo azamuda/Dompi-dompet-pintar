@@ -37,8 +37,25 @@ export class ApiError extends Error {
   }
 }
 
+type UnauthorizedListener = () => void
+const unauthorizedListeners = new Set<UnauthorizedListener>()
+
+/** Daftarkan callback yang dipanggil ketika API membalas 401 untuk permintaan bertoken. */
+export function onUnauthorized(listener: UnauthorizedListener): () => void {
+  unauthorizedListeners.add(listener)
+  return () => {
+    unauthorizedListeners.delete(listener)
+  }
+}
+
 export function extractErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
+    if (error.status === 0) {
+      return 'Koneksi ke server backend gagal. Pastikan server Laravel sudah berjalan.'
+    }
+    if (error.status === 429) {
+      return 'Terlalu banyak percobaan. Silakan tunggu sebentar lalu coba lagi.'
+    }
     if (error.errors && Object.keys(error.errors).length > 0) {
       const firstField = Object.keys(error.errors)[0]
       const fieldErrors = error.errors[firstField]
@@ -80,6 +97,10 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     const data = await response.json().catch(() => null)
 
     if (!response.ok) {
+      // Token kedaluwarsa/dicabut: beri tahu AuthProvider agar sesi dibersihkan.
+      if (response.status === 401 && token) {
+        unauthorizedListeners.forEach(listener => listener())
+      }
       const message =
         data?.message ||
         (response.status === 401 ? 'Sesi telah berakhir. Silakan masuk kembali.' : 'Permintaan gagal.')

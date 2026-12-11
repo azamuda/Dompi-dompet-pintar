@@ -1,0 +1,11 @@
+/vendor
+/node_modules
+/frontend/node_modules
+/tests
+.git
+.agents
+.claude
+.kiro
+database/*.sqlite*
+storage/logs/*.log
+.env

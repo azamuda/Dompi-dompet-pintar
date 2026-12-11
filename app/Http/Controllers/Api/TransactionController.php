@@ -34,15 +34,19 @@ class TransactionController extends Controller
     ];
 
     /**
-     * Daftar seluruh transaksi pengguna.
+     * Daftar seluruh transaksi pengguna (100 record per halaman, cursor-based).
+     *
+     * Query param: ?per_page=N (1–200, default 100)
      */
     public function index(Request $request): AnonymousResourceCollection
     {
+        $perPage = min(max((int) $request->query('per_page', 100), 1), 200);
+
         $transactions = $request->user()
             ->transactions()
             ->orderByDesc('date')
             ->orderByDesc('id')
-            ->get();
+            ->cursorPaginate($perPage);
 
         return TransactionResource::collection($transactions);
     }

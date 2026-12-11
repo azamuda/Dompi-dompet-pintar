@@ -14,7 +14,7 @@ class TransactionResource extends JsonResource
     /**
      * Transform the resource into an array.
      *
-     * @return array{id: string, type: string, amount: float, category: string, wallet: string, note: string, date: string, created_at: mixed}
+     * @return array{id: string, type: string, amount: float, category: string, wallet: string, note: string, date: string, created_at: mixed, updated_at: mixed}
      */
     public function toArray(Request $request): array
     {
@@ -27,6 +27,7 @@ class TransactionResource extends JsonResource
             'note' => $this->note ?? '',
             'date' => $this->date->format('Y-m-d'),
             'created_at' => $this->created_at,
+            'updated_at' => $this->updated_at,
         ];
     }
 }

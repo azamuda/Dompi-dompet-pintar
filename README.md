@@ -217,6 +217,33 @@ npm run build --prefix frontend
 
 ---
 
+## Deploy ke Vercel (Fullstack)
+
+Proyek ini sudah dikonfigurasi untuk deploy fullstack di Vercel menggunakan `vercel.json` dan entrypoint `api/index.php` (`vercel-php@0.8.0`):
+- Aset SPA hasil build di `public/dompi/` disajikan langsung melalui CDN Vercel (`/` dan fallback route SPA).
+- Permintaan `/api/*` dan `/up` diteruskan ke serverless function PHP (`api/index.php`) dengan `storage` dan file cache diarahkan ke `/tmp`.
+
+### Langkah Deploy
+
+1. Siapkan database cloud eksternal (misalnya **TiDB Cloud / Aiven MySQL** atau **Neon / Supabase PostgreSQL**) dan jalankan migrasi satu kali dari lokal:
+
+   ```bash
+   php artisan migrate --force
+   ```
+
+2. Import repository ke **Vercel**, lalu tambahkan **Environment Variables** berikut di **Project Settings → Environment Variables**:
+
+   - `APP_KEY`: hasil `php artisan key:generate --show`
+   - `APP_URL`: URL deployment Vercel Anda (mis. `https://dompi-app.vercel.app`)
+   - `FRONTEND_URL`: samakan dengan `APP_URL`
+   - `CORS_ALLOWED_ORIGINS`: samakan dengan `APP_URL`
+   - `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` (tambahkan `MYSQL_ATTR_SSL_CA` atau `DB_SSLMODE` jika database cloud mewajibkan SSL)
+   - `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` (opsional, diperlukan agar tautan reset kata sandi terkirim ke email)
+
+3. Deploy project melalui dashboard Vercel atau Vercel CLI (`vercel --prod`).
+
+---
+
 ## Lisensi
 
 Proyek ini menggunakan lisensi [MIT](https://opensource.org/licenses/MIT).

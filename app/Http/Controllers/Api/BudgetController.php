@@ -27,8 +27,10 @@ class BudgetController extends Controller
 
     /**
      * Menyimpan atau memperbarui anggaran per kategori.
+     *
+     * Mengembalikan 201 saat anggaran baru dibuat, 200 saat diperbarui.
      */
-    public function store(Request $request): BudgetResource
+    public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'category' => ['required', 'string', 'max:50'],
@@ -47,8 +49,35 @@ class BudgetController extends Controller
             ['limit' => $validated['limit']]
         );
 
+        $statusCode = $budget->wasRecentlyCreated ? 201 : 200;
+
         return (new BudgetResource($budget))
-            ->additional(['message' => 'Anggaran berhasil disimpan.']);
+            ->additional(['message' => 'Anggaran berhasil disimpan.'])
+            ->response()
+            ->setStatusCode($statusCode);
+    }
+
+    /**
+     * Memperbarui batas anggaran berdasarkan ID.
+     */
+    public function update(Request $request, Budget $budget): JsonResponse
+    {
+        Gate::authorize('update', $budget);
+
+        $validated = $request->validate([
+            'limit' => ['required', 'numeric', 'min:1', 'max:9999999999999'],
+        ], [
+            'limit.required' => 'Batas anggaran wajib diisi.',
+            'limit.numeric' => 'Batas anggaran harus berupa angka.',
+            'limit.min' => 'Batas anggaran minimal Rp1.',
+            'limit.max' => 'Batas anggaran terlalu besar.',
+        ]);
+
+        $budget->update($validated);
+
+        return (new BudgetResource($budget))
+            ->additional(['message' => 'Anggaran berhasil diperbarui.'])
+            ->response();
     }
 
     /**

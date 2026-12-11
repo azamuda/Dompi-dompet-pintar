@@ -20,5 +20,5 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
 
     Route::apiResource('transactions', TransactionController::class);
-    Route::apiResource('budgets', BudgetController::class)->only(['index', 'store', 'destroy']);
+    Route::apiResource('budgets', BudgetController::class)->only(['index', 'store', 'update', 'destroy']);
 });
